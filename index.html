@@ -17,8 +17,8 @@
         }
 
         #header {
-            background-color: #ffffff;
-            height: 70px;
+            background-color: #e4e3e9;
+            height: 170px;
             display: flex;
             align-items: center;
             padding: 0 20px;
@@ -27,7 +27,7 @@
         }
 
         #logo {
-            height: 50px; /* Ajusta el tamaño de tu logo aquí */
+            height: 100px; /* Ajusta el tamaño de tu logo aquí */
             width: auto;
             margin-right: 20px;
         }
@@ -216,7 +216,15 @@
                     if (isNaN(lat) || isNaN(lng)) return;
 
                     const nombre = fila.ACUEDUCTO;
-                    const riesgo = fila.RIESGO_2026|| 'No definido';
+                    const riesgo_2026 = fila.RIESGO_2026|| 'No definido';
+                    const riesgo_2025 = fila.RIESGO_2025|| 'No definido';
+                    const riesgo_2024 = fila.RIESGO_2024|| 'No definido';
+                    const riesgo_2023 = fila.RIESGO_2023|| 'No definido';
+                    const irca_2026 = fila.IRCA_2026|| 'No definido';
+                    const irca_2025 = fila.IRCA_2025|| 'No definido';
+                    const irca_2024 = fila.IRCA_2024|| 'No definido';
+                    const irca_2023 = fila.IRCA_2023|| 'No definido';
+
                     const corregimiento = fila.CORREGIMIENTO ? fila.CORREGIMIENTO.trim() : 'SIN CORREGIMIENTO'; 
 
                     if (!coloresCorregimiento[corregimiento]) {
@@ -235,9 +243,12 @@
 
                     const contenidoHTML = `
                         <div class="info-popup">
-                            <h3>${nombre}</h3>
+                            <h3>Acueducto ${nombre}</h3>
                             <p><strong>Corregimiento:</strong> ${corregimiento}</p>
-                            <p><strong>Riesgo 2026:</strong> ${riesgo}</p>
+                            <p><strong>Riesgo 2023:</strong> ${riesgo_2023} (${irca_2023})</p>
+                            <p><strong>Riesgo 2024:</strong> ${riesgo_2024} (${irca_2024})</p>
+                            <p><strong>Riesgo 2025:</strong> ${riesgo_2025} (${irca_2025})</p>
+                            <p><strong>Riesgo 2026:</strong> ${riesgo_2026} (${irca_2026})</p>
                             <div class="chart-container">
                                 <canvas id="${canvasId}"></canvas>
                             </div>
