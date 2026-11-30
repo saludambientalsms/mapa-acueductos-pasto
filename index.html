@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Acueductos - Pasto</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* --- ESTILOS GENERALES Y DEL ENCABEZADO --- */
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: Arial, sans-serif; 
+            display: flex; 
+            flex-direction: column; /* Apila el header y el contenido */
+            height: 100vh; 
+        }
+
+        #header {
+            background-color: #ffffff;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); /* Sombra para separar del mapa */
+            z-index: 2000; /* Asegura que esté por encima de todo */
+        }
+
+        #logo {
+            height: 50px; /* Ajusta el tamaño de tu logo aquí */
+            width: auto;
+            margin-right: 20px;
+        }
+
+        #titulo-header {
+            font-size: 20px;
+            color: #2c3e50;
+            font-weight: bold;
+            margin: 0;
+            flex-grow: 1; /* Hace que el título ocupe el espacio restante */
+            text-align: center;
+            /* Si quieres el título a la izquierda junto al logo, cambia 'center' por 'left' */
+        }
+
+        /* --- CONTENEDOR PRINCIPAL (Panel + Mapa) --- */
+        #contenedor-principal {
+            display: flex;
+            flex-grow: 1; /* Ocupa todo el espacio restante debajo del header */
+            height: calc(100vh - 70px); /* Resta la altura del header */
+        }
+
+        /* --- ESTILOS DEL PANEL LATERAL --- */
+        #sidebar {
+            width: 280px;
+            background-color: #f8f9fa;
+            border-right: 2px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+        }
+        #sidebar h2 {
+            font-size: 16px;
+            text-align: center;
+            margin: 0;
+            padding: 15px;
+            background-color: #2c3e50;
+            color: white;
+        }
+        #lista-corregimientos {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        
+        /* Estilos de los Corregimientos */
+        .item-corregimiento {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            background-color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        .item-corregimiento:hover { background-color: #e9ecef; }
+        .item-corregimiento.active { background-color: #3498db; color: white; }
+        
+        .circulo-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            border: 1px solid #ccc;
+        }
+
+        .flecha { transition: transform 0.3s; font-size: 10px; }
+        .item-corregimiento.active .flecha { transform: rotate(180deg); }
+
+        .sub-lista {
+            display: none;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            background-color: #f1f3f5;
+        }
+        .sub-lista.abierta { display: block; }
+        
+        .item-acueducto {
+            padding: 10px 15px 10px 30px;
+            font-size: 13px;
+            color: #555;
+            cursor: pointer;
+            border-bottom: 1px solid #e1e3e5;
+            transition: background 0.2s;
+        }
+        .item-acueducto:hover { background-color: #dde1e5; color: #000; }
+
+        /* --- ESTILOS DEL MAPA Y MARCADORES --- */
+        #map { height: 100%; flex-grow: 1; }
+        .info-popup { width: 320px; }
+        .info-popup h3 { margin: 0 0 8px 0; color: #2c3e50; font-size: 16px; }
+        .info-popup p { margin: 5px 0; font-size: 13px; color: #555; }
+        .chart-container { position: relative; height: 180px; width: 100%; margin-top: 10px; }
+
+        .pin-personalizado {
+            width: 20px;
+            height: 20px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+            position: absolute;
+            left: -10px;
+            top: -20px;
+        }
+        .pin-personalizado::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: white;
+            position: absolute;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. ENCABEZADO INSTITUCIONAL -->
+    <div id="header">
+        <!-- Reemplaza "URL_DE_TU_LOGO.png" con la ruta real de tu imagen -->
+        <img id="logo" src="logoAlcaldia.png" alt="Logo Institucional">
+        <h1 id="titulo-header">Sistema de Información de Acueductos - Pasto</h1>
+    </div>
+
+    <!-- 2. CONTENEDOR PRINCIPAL -->
+    <div id="contenedor-principal">
+        <!-- PANEL LATERAL -->
+        <div id="sidebar">
+            <h2>Acueductos por Corregimiento</h2>
+            <ul id="lista-corregimientos">
+                <!-- El menú se generará dinámicamente aquí -->
+            </ul>
+        </div>
+
+        <!-- MAPA -->
+        <div id="map"></div>
+    </div>
+    
+    <!-- Librerías -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        const map = L.map('map').setView([1.2136, -77.2811], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+
+        const urlCSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYmTIUATrn9hoUlhFsWcSqCBLCHFJSzcFak7JTdkdvn3OdGBGp1pTrTC7sKtQTp4k2c_5VR3XeX2O9/pub?output=csv";
+
+        let todosLosMarcadores = [];
+        let marcadoresPorCorregimiento = {};
+        
+        const coloresPaleta = [
+            '#e74c3c', '#3498db', '#27ae60', '#f39c12', '#9b59b6', 
+            '#1abc9c', '#e67e22', '#34495e', '#d35400', '#c0392b',
+            '#16a085', '#8e44ad', '#2c3e50', '#f1c40f', '#7f8c8d'
+        ];
+        let indiceColor = 0;
+        const coloresCorregimiento = {}; 
+
+        Papa.parse(urlCSV, {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                const acueductos = results.data;
+
+                acueductos.forEach((fila, index) => {
+                    if (!fila.ACUEDUCTO || !fila.LATITUD || !fila.LONGITUD) return;
+
+                    const lat = parseFloat(fila.LATITUD.replace(',', '.'));
+                    const lng = parseFloat(fila.LONGITUD.replace(',', '.'));
+                    if (isNaN(lat) || isNaN(lng)) return;
+
+                    const nombre = fila.ACUEDUCTO;
+                    const riesgo = fila.RIESGO_2026|| 'No definido';
+                    const corregimiento = fila.CORREGIMIENTO ? fila.CORREGIMIENTO.trim() : 'SIN CORREGIMIENTO'; 
+
+                    if (!coloresCorregimiento[corregimiento]) {
+                        coloresCorregimiento[corregimiento] = coloresPaleta[indiceColor % coloresPaleta.length];
+                        indiceColor++;
+                    }
+                    const colorAsignado = coloresCorregimiento[corregimiento];
+
+                    const canvasId = `chart-${index}`;
+                    const valores = [
+                        parseFloat((fila.IRCA_2023 || '0').replace(',', '.')),
+                        parseFloat((fila.IRCA_2024 || '0').replace(',', '.')),
+                        parseFloat((fila.IRCA_2025 || '0').replace(',', '.')),
+                        parseFloat((fila.IRCA_2026 || '0').replace(',', '.'))
+                    ];
+
+                    const contenidoHTML = `
+                        <div class="info-popup">
+                            <h3>${nombre}</h3>
+                            <p><strong>Corregimiento:</strong> ${corregimiento}</p>
+                            <p><strong>Riesgo 2026:</strong> ${riesgo}</p>
+                            <div class="chart-container">
+                                <canvas id="${canvasId}"></canvas>
+                            </div>
+                        </div>
+                    `;
+
+                    const iconoPersonalizado = L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div class="pin-personalizado" style="background-color: ${colorAsignado};"></div>`,
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 20], 
+                        popupAnchor: [0, -20] 
+                    });
+
+                    const marker = L.marker([lat, lng], { icon: iconoPersonalizado });
+                    marker.bindPopup(contenidoHTML);
+                    marker.corregimiento = corregimiento;
+                    marker.nombreAcueducto = nombre; 
+                    marker.color = colorAsignado;
+                    
+                    todosLosMarcadores.push(marker);
+                    marker.addTo(map);
+
+                    if (!marcadoresPorCorregimiento[corregimiento]) {
+                        marcadoresPorCorregimiento[corregimiento] = [];
+                    }
+                    marcadoresPorCorregimiento[corregimiento].push(marker);
+
+                    marker.on('mouseover', function (e) {
+                        if (!this.isPopupOpen()) this.openPopup();
+                    });
+
+                    marker.on('popupopen', function() {
+                        if (Chart.getChart(canvasId)) return;
+                        const ctx = document.getElementById(canvasId).getContext('2d');
+                        new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels: ['2023', '2024', '2025', '2026'],
+                                datasets: [{
+                                    label: 'IRCA',
+                                    data: valores,
+                                    backgroundColor: colorAsignado, 
+                                    borderRadius: 4
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: { legend: { display: false } },
+                                scales: { y: { beginAtZero: true, max: 100 } }
+                            }
+                        });
+                    });
+                });
+
+                construirMenuAcordeon();
+            }
+        });
+
+        function construirMenuAcordeon() {
+            const listaHTML = document.getElementById('lista-corregimientos');
+            const corregimientosOrdenados = Object.keys(marcadoresPorCorregimiento).sort();
+
+            const liTodos = document.createElement('li');
+            liTodos.innerHTML = `<div class="item-corregimiento" style="color: #2c3e50;">Mostrar Todos</div>`;
+            liTodos.querySelector('.item-corregimiento').addEventListener('click', function() {
+                document.querySelectorAll('.item-corregimiento').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.sub-lista').forEach(el => el.classList.remove('abierta'));
+                this.classList.add('active');
+                filtrarMarcadores('TODOS');
+                map.setView([1.2136, -77.2811], 12);
+            });
+            listaHTML.appendChild(liTodos);
+
+            corregimientosOrdenados.forEach(corr => {
+                const li = document.createElement('li');
+                const colorCorr = coloresCorregimiento[corr];
+                
+                const divCorr = document.createElement('div');
+                divCorr.className = 'item-corregimiento';
+                divCorr.innerHTML = `
+                    <div>
+                        <span class="circulo-color" style="background-color: ${colorCorr};"></span>
+                        ${corr}
+                    </div>
+                    <span class="flecha">▼</span>
+                `;
+                
+                const ulSub = document.createElement('ul');
+                ulSub.className = 'sub-lista';
+
+                marcadoresPorCorregimiento[corr].forEach(marker => {
+                    const liAcueducto = document.createElement('li');
+                    liAcueducto.className = 'item-acueducto';
+                    liAcueducto.textContent = marker.nombreAcueducto;
+                    
+                    liAcueducto.addEventListener('click', function(e) {
+                        e.stopPropagation(); 
+                        map.setView(marker.getLatLng(), 16);
+                        marker.openPopup();
+                    });
+
+                    ulSub.appendChild(liAcueducto);
+                });
+
+                divCorr.addEventListener('click', function() {
+                    const estaAbierto = ulSub.classList.contains('abierta');
+                    document.querySelectorAll('.sub-lista').forEach(el => el.classList.remove('abierta'));
+                    document.querySelectorAll('.item-corregimiento').forEach(el => el.classList.remove('active'));
+
+                    if (!estaAbierto) {
+                        ulSub.classList.add('abierta');
+                        this.classList.add('active');
+                        filtrarMarcadores(corr);
+                    } else {
+                        filtrarMarcadores('TODOS');
+                    }
+                });
+
+                li.appendChild(divCorr);
+                li.appendChild(ulSub);
+                listaHTML.appendChild(li);
+            });
+        }
+
+        function filtrarMarcadores(corregimientoSeleccionado) {
+            todosLosMarcadores.forEach(marker => {
+                if (corregimientoSeleccionado === 'TODOS' || marker.corregimiento === corregimientoSeleccionado) {
+                    marker.addTo(map);
+                } else {
+                    map.removeLayer(marker);
+                }
+            });
+        }
+    </script>
+</body>
+</html>
